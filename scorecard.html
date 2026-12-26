@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Twelve tickets, one vector · Retrieval notebook</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#f8f7f2;--ink:#172d32;--dim:#52686b;--line:#d9dfdb;--sea:#006357;--warm:#9e4519}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui, sans-serif}
+main{width:min(1080px,94%);margin:30px auto}
+header{display:flex;gap:24px;align-items:center;justify-content:space-between;border-top:3px solid var(--ink);padding-top:14px}
+h1,h2,p{margin:0}h1{font:normal clamp(30px,4vw,54px)/1.05 Georgia,serif;letter-spacing:-.035em}
+.kicker,dt,small{font:600 12px/1.6 ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+.kicker{display:block;margin-bottom:8px;color:var(--sea)}
+header>p{font:14px/1.5 ui-monospace,monospace;text-align:right;color:var(--dim)}
+.intro{margin:12px 0 22px;max-width:72ch;font-size:17px}
+form{display:flex;flex-wrap:wrap;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);padding:14px 16px;border-radius:9px}
+label{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+select{padding:7px 26px 7px 8px;background:#f9faf7;color:var(--ink);border:1px solid #91a6a1;border-radius:5px;font:inherit}form label:last-child{margin-left:auto}
+input{accent-color:var(--sea);width:16px;height:16px}select:focus-visible,input:focus-visible{outline:3px solid #078e80;outline-offset:2px}
+section{display:grid;grid-template-columns:1fr 1.12fr;gap:28px;margin:18px 0;align-items:start}
+blockquote{font:normal clamp(22px,2.3vw,29px)/1.17 Georgia,serif;margin:8px 0}
+section p{font-size:15px;color:var(--dim)}
+dl{margin:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border-left:1px solid var(--line);padding:10px 0 10px 24px}
+dd{margin:4px 0;font:600 23px/1.2 ui-monospace,Consolas,monospace;letter-spacing:-.04em}
+dd span{display:block;font:normal 13px/1.4 system-ui,sans-serif;color:var(--dim);margin-top:5px;letter-spacing:normal}
+#changed{color:var(--sea)}#baseline{color:var(--warm)}
+table{width:100%;table-layout:fixed;border-collapse:collapse;line-height:1.32;font-size:14px}
+th{text-align:left}
+thead th{font:600 13px/1.25 system-ui,sans-serif;padding:10px 12px;color:white;background:var(--ink);vertical-align:top}
+thead th:first-child{width:22%}
+tbody tr{border-bottom:1px solid var(--line)}
+tbody td,tbody th{padding:6px 12px}
+tbody tr.expected{background:#d6eee7;color:#004d45}
+tbody tr.expected th:after{content:' · key';color:var(--sea);font-weight:500}
+tbody tr:hover{background:#efeee5}
+.gauge{display:flex;align-items:center;gap:12px}
+.bar{height:7px;flex:1;background:#e5e6e0;border-radius:2px;overflow:hidden}
+i{display:block;height:100%;background:#779b97} .expected i{background:var(--sea)}
+td:nth-child(2) i{background:#d29d80}
+output{font:14px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+footer{display:grid;grid-template-columns:1fr 1fr;gap:25px;color:var(--dim);font-size:13px;margin:15px 0}
+#detail{font-size:15px;min-height:44px;color:var(--ink);border-left:3px solid var(--sea);padding-left:12px}
+@media(max-width:800px){header{display:block}header>p{text-align:left;font-size:12px;padding-top:7px}header>p br{display:none}
+section,footer{grid-template-columns:1fr;gap:12px}dl{padding:6px 0;border:0}dt{font-size:10px}dd{font-size:18px}dd span{font-size:11px}form{gap:10px;padding:10px}form label:last-child{margin-left:0}thead th:first-child{width:25%}tbody th,tbody td,thead th{padding:6px 5px;font-size:12px}.gauge{gap:6px}output{font-size:12px}tbody tr.expected th:after{content:' *'}}
+@media(max-width:540px){main{margin:15px auto}.intro{font-size:15px;margin:8px 0 14px}form label{width:100%;justify-content:space-between}form label:last-child{justify-content:start}select{width:66%}.gauge{display:block}.bar{height:4px;margin-bottom:2px}.kicker{font-size:11px}}
+</style>
+<main>
+<header><div><span class="kicker">Retrieval notebook &nbsp; / &nbsp; Run 01</span><h1>Twelve tickets, one vector</h1></div><p>nomic-embed-text · 768 dimensions<br> Ollama 0.40.21 · local sample</p></header>
+<p class="intro">Each ticket ends with a different instruction. Embedding the entire log left every question tied. Splitting it at paragraph breaks recovered all twelve answers.</p>
+<form>
+<label>Question<select id="question"></select></label>
+<label>Compare with<select id="mode"><option value="separate">Split paragraphs</option><option value="resolutionOnly">Resolution only</option></select></label>
+<label><input type="checkbox" id="reverse">Reverse tie order</label>
+</form>
+<section aria-live="polite">
+<div><small id="current"></small><blockquote id="query"></blockquote><p id="answer"></p></div>
+<dl>
+<div><dt>Whole log</dt><dd id="baseline"></dd></div><div><dt id="method">Split</dt><dd id="changed"></dd></div><div><dt>Lead</dt><dd id="lead"></dd></div>
+</dl>
+</section>
+<table aria-label="Cosine scores ranked by the comparison method">
+<thead><tr><th scope="col">Ticket</th><th scope="col">Whole log</th><th scope="col" id="third">Split paragraphs</th></tr></thead>
+<tbody id="scores"></tbody>
+</table>
+<footer><p id="detail"></p><p>Bars show cosine similarity from 0 to 1. The green row marks the answer key. The checkbox changes how equal scores are resolved. This synthetic example tests questions about ticket endings. All scores are stored locally.</p></footer>
+<noscript>Enable JavaScript for this offline comparison. The same data is in observations.json.</noscript>
+</main>
+<script id="data" type="application/json">{"tasks":[["gate","The front gate is chained. Call the building manager for a one-time access code.","Who can let the driver through the locked entrance?"],["ice","The freezer failed during transit. Discard the thawed cartons and dispatch replacements in dry ice.","What should happen to the defrosted goods?"],["locker","The parcel locker keypad is broken. Collect the box at the staffed counter with the pickup slip.","Where can I collect a package if the locker will not open?"],["bell","There is a sleeping infant upstairs. Use the side door and do not ring the bell.","What avoids waking the baby at drop-off?"],["return","An unwanted jacket came back with its tags attached. Email a prepaid return label and offer another size.","How does a customer exchange a coat that did not fit?"],["vat","The tax number is missing from the invoice. Accounting will issue a corrected PDF to the billing contact.","Which team can amend a receipt to include the VAT ID?"],["bike","The bike chain broke near the depot. Move the remaining deliveries to the spare cargo bicycle.","How can the courier finish the route after a mechanical failure?"],["access","The recipient uses a wheelchair. Arrange a step-free handover at the street-level ramp.","Where is the accessible meeting point for someone unable to climb stairs?"],["date","The recipient is on holiday. Postpone delivery until Monday afternoon and remove the weekend slot.","When should we reschedule the visit for the traveller?"],["glass","The mirror shattered in its crate. Photograph the damage and send the pictures to the claims desk.","What evidence is needed for a broken mirror?"],["duplicate","Two shipping labels share the same tracking number. Void both and print distinct barcodes.","How should staff correct repeated tracking identifiers?"],["ferry","High winds cancelled the island crossing. Hold all seaside consignments until the next ferry runs.","What happens when the boat cannot sail due to weather?"]],"runs":{"whole":{"grade":{"uniqueCorrect":0,"ties":12,"firstWins":1,"lastWins":1,"correctnessFlips":2,"total":12},"matrix":[[0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497,0.464497],[0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249,0.457249],[0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303,0.541303],[0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104,0.426104],[0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046,0.435046],[0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174,0.548174],[0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977,0.535977],[0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955,0.363955],[0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328,0.409328],[0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254,0.430254],[0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512,0.568512],[0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203,0.432203]]},"separate":{"grade":{"uniqueCorrect":12,"ties":0,"firstWins":12,"lastWins":12,"correctnessFlips":0,"total":12},"matrix":[[0.625386,0.496715,0.564765,0.544384,0.496715,0.496715,0.502225,0.59869,0.509394,0.504868,0.500165,0.497987],[0.52385,0.687309,0.562004,0.514806,0.550283,0.514806,0.585987,0.514806,0.568985,0.597608,0.514806,0.567451],[0.579918,0.566913,0.769012,0.566913,0.572582,0.566913,0.624983,0.566913,0.57831,0.579453,0.566913,0.566913],[0.483313,0.530863,0.571142,0.673649,0.496134,0.483313,0.530318,0.52381,0.558614,0.483313,0.483313,0.507442],[0.508073,0.59078,0.621295,0.494383,0.688687,0.564971,0.577498,0.552486,0.552241,0.583045,0.544475,0.517477],[0.578662,0.578662,0.578662,0.578662,0.578662,0.649695,0.578662,0.578662,0.578662,0.578662,0.578662,0.578662],[0.580016,0.682221,0.635581,0.580016,0.580016,0.580016,0.688861,0.631081,0.580016,0.588281,0.580016,0.580016],[0.526197,0.404423,0.493879,0.520821,0.404423,0.447815,0.470876,0.586896,0.418125,0.439019,0.404423,0.478393],[0.522622,0.530034,0.516552,0.525784,0.523792,0.548976,0.517902,0.523332,0.653151,0.489948,0.468796,0.606421],[0.480652,0.51229,0.545398,0.480652,0.489917,0.495716,0.532993,0.50296,0.480652,0.731759,0.480652,0.488066],[0.596258,0.596258,0.596258,0.596258,0.596258,0.596258,0.596258,0.596258,0.596258,0.596258,0.623167,0.596258],[0.519133,0.62306,0.528403,0.518765,0.534808,0.533678,0.562048,0.516165,0.548963,0.537935,0.520849,0.71096]]},"resolutionOnly":{"grade":{"uniqueCorrect":12,"ties":0,"firstWins":12,"lastWins":12,"correctnessFlips":0,"total":12},"matrix":[[0.625386,0.494287,0.564765,0.544384,0.481207,0.47153,0.502225,0.59869,0.509394,0.504868,0.500165,0.497987],[0.52385,0.687309,0.562004,0.492962,0.550283,0.487144,0.585987,0.484767,0.568985,0.597608,0.51281,0.567451],[0.579918,0.545688,0.769012,0.548853,0.572582,0.482128,0.624983,0.5402,0.57831,0.579453,0.491245,0.473816],[0.481197,0.530863,0.571142,0.673649,0.496134,0.450206,0.530318,0.52381,0.558614,0.461385,0.482681,0.507442],[0.508073,0.59078,0.621295,0.470527,0.688687,0.564971,0.577498,0.552486,0.552241,0.583045,0.544475,0.517477],[0.491673,0.508868,0.572762,0.445592,0.563991,0.649695,0.472327,0.521659,0.514825,0.533626,0.5382,0.456136],[0.545093,0.682221,0.635581,0.50896,0.567762,0.538003,0.688861,0.631081,0.567382,0.588281,0.553085,0.555272],[0.526197,0.403483,0.493879,0.520821,0.389537,0.447815,0.470876,0.586896,0.418125,0.439019,0.361321,0.478393],[0.522622,0.530034,0.516552,0.525784,0.523792,0.548976,0.517902,0.523332,0.653151,0.489948,0.468796,0.606421],[0.462722,0.51229,0.545398,0.47459,0.489917,0.495716,0.532993,0.50296,0.444649,0.731759,0.458434,0.488066],[0.519509,0.515203,0.526614,0.471593,0.51526,0.551479,0.452837,0.478954,0.485818,0.481624,0.623167,0.460924],[0.519133,0.62306,0.528403,0.518765,0.534808,0.533678,0.562048,0.516165,0.548963,0.537935,0.520849,0.71096]]}}}</script>
+<script>
+const {tasks,runs}=JSON.parse(document.getElementById('data').textContent)
+const el=id=>document.getElementById(id)
+const question=el('question'),mode=el('mode')
+const name=i=>tasks[i][0]
+for(const [i,[id]] of tasks.entries())question.add(new Option(String(i+1).padStart(2,'0')+'  /  '+id,i))
+question.value='6'
+function stat(id,top,sub){
+ const f=document.createElement('span')
+ f.textContent=sub
+ el(id).replaceChildren(top,f)
+}
+function cell(score){
+ const td=document.createElement('td')
+ const div=document.createElement('div'),track=document.createElement('div')
+ const fill=document.createElement('i'),number=document.createElement('output')
+ div.className='gauge'
+ track.className='bar'
+ fill.style.width=100*score+'%'
+ number.textContent=score.toFixed(6)
+ track.append(fill)
+ div.append(track,number)
+ td.append(div)
+ return td
+}
+function render(){
+ const i=Number(question.value), key=mode.value
+ const raw=runs.whole.matrix[i], split=runs[key].matrix[i]
+ const byScore=arr=>arr.map((_,j)=>j).sort((a,b)=>arr[b]-arr[a]||(el('reverse').checked?b-a:a-b))
+ const ranking=byScore(split), first=byScore(raw)[0]
+ const [win,runner]=ranking
+ el('current').textContent='Target  /  '+name(i)
+ el('query').textContent=tasks[i][2]
+ el('answer').textContent=tasks[i][1]
+ el('third').textContent=mode.selectedOptions[0].textContent
+ el('method').textContent=key==='separate'?'Split':'Ending'
+ stat('baseline',name(first),'12-way tie')
+ stat('changed',name(win),win===i?'unique hit':'miss')
+ stat('lead',(split[win]-split[runner]).toFixed(6),'over '+name(runner))
+ el('scores').replaceChildren(...ranking.map(j=>{
+   const tr=document.createElement('tr'),h=document.createElement('th')
+   h.scope='row';h.textContent=name(j)
+   if(i===j)tr.className='expected'
+   tr.append(h,cell(raw[j]),cell(split[j]))
+   return tr
+ }))
+ el('detail').textContent='Runner-up ('+name(runner)+') — '+tasks[runner][1]
+}
+document.querySelector('form').addEventListener('change',render)
+render()
+</script>
+</html>
